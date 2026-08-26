@@ -224,9 +224,7 @@ export default function AlbumPage() {
               {items.map((photo) => (
                 <button
                   key={photo.id}
-                  className={`album-grid__cell${
-                    photo.excluded ? " album-grid__cell--excluded" : ""
-                  }`}
+                  className="album-grid__cell"
                   onClick={() => openViewer(photo)}
                 >
                   <img src={photo.thumbnailUrl} alt="" loading="lazy" />
@@ -234,7 +232,24 @@ export default function AlbumPage() {
                     {new Date(photo.takenAt).getDate()}
                   </span>
                   {photo.excluded && (
-                    <span className="album-grid__excluded">除外</span>
+                    <span
+                      className="album-grid__excluded"
+                      title="タイムラプス対象外"
+                      aria-label="タイムラプス対象外"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="12"
+                        height="12"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      >
+                        <circle cx="12" cy="12" r="9" />
+                        <line x1="5.5" y1="18.5" x2="18.5" y2="5.5" />
+                      </svg>
+                    </span>
                   )}
                 </button>
               ))}
