@@ -37,6 +37,7 @@ app.get("/photos", async (c) => {
       createdAt: r.created_at,
       excluded: r.excluded === 1,
       imageUrl: `/api/photos/${r.id}/image`,
+      thumbnailUrl: `/api/photos/${r.id}/thumbnail`,
     })),
   });
 });
@@ -45,22 +46,38 @@ app.post("/photos", async (c) => {
   const form = await c.req.formData();
   // workers-types の FormData.get は string | null 固定だが、実行時は File が返る
   const file = form.get("file") as unknown;
+  const thumbnail = form.get("thumbnail") as unknown;
   const takenAt = form.get("takenAt");
-  if (!(file instanceof File) || typeof takenAt !== "string" || !takenAt) {
-    return c.json({ error: "file と takenAt が必要です" }, 400);
+  if (
+    !(file instanceof File) ||
+    !(thumbnail instanceof File) ||
+    typeof takenAt !== "string" ||
+    !takenAt
+  ) {
+    return c.json({ error: "file と thumbnail と takenAt が必要です" }, 400);
   }
   const id = crypto.randomUUID();
   const r2Key = `photos/${id}.jpg`;
-  await c.env.BUCKET.put(r2Key, file.stream(), {
-    httpMetadata: { contentType: "image/jpeg" },
-  });
+  await Promise.all([
+    c.env.BUCKET.put(r2Key, file.stream(), {
+      httpMetadata: { contentType: "image/jpeg" },
+    }),
+    c.env.BUCKET.put(thumbKeyFor(r2Key), thumbnail.stream(), {
+      httpMetadata: { contentType: "image/jpeg" },
+    }),
+  ]);
   await c.env.DB.prepare(
     "INSERT INTO photos (id, taken_at, r2_key) VALUES (?, ?, ?)",
   )
     .bind(id, takenAt, r2Key)
     .run();
   return c.json(
-    { id, takenAt, imageUrl: `/api/photos/${id}/image` },
+    {
+      id,
+      takenAt,
+      imageUrl: `/api/photos/${id}/image`,
+      thumbnailUrl: `/api/photos/${id}/thumbnail`,
+    },
     201,
   );
 });
@@ -72,6 +89,22 @@ app.get("/photos/:id/image", async (c) => {
   if (!row) return c.json({ error: "not found" }, 404);
   return serveR2Object(c.env.BUCKET, row.r2_key, c.req.raw, "image/jpeg");
 });
+
+app.get("/photos/:id/thumbnail", async (c) => {
+  const row = await c.env.DB.prepare("SELECT r2_key FROM photos WHERE id = ?")
+    .bind(c.req.param("id"))
+    .first<Pick<PhotoRow, "r2_key">>();
+  if (!row) return c.json({ error: "not found" }, 404);
+  const thumbKey = thumbKeyFor(row.r2_key);
+  // サムネイル未生成の古い写真はフルサイズ画像にフォールバックする
+  const hasThumbnail = await c.env.BUCKET.head(thumbKey);
+  const key = hasThumbnail ? thumbKey : row.r2_key;
+  return serveR2Object(c.env.BUCKET, key, c.req.raw, "image/jpeg");
+});
+
+function thumbKeyFor(r2Key: string): string {
+  return r2Key.replace(/\.jpg$/, "-thumb.jpg");
+}
 
 app.patch("/photos/:id", async (c) => {
   const body = await c.req
@@ -94,7 +127,7 @@ app.delete("/photos/:id", async (c) => {
     .bind(c.req.param("id"))
     .first<Pick<PhotoRow, "r2_key">>();
   if (!row) return c.json({ error: "not found" }, 404);
-  await c.env.BUCKET.delete(row.r2_key);
+  await c.env.BUCKET.delete([row.r2_key, thumbKeyFor(row.r2_key)]);
   await c.env.DB.prepare("DELETE FROM photos WHERE id = ?")
     .bind(c.req.param("id"))
     .run();

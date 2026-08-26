@@ -7,7 +7,7 @@ import {
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Photo, type Status } from "../lib/api";
-import { normalizeToJpeg } from "../lib/image";
+import { createThumbnail, normalizeToJpeg } from "../lib/image";
 import { loadSettings } from "../lib/settings";
 import ErrorNotice from "../components/ErrorNotice";
 
@@ -40,10 +40,13 @@ export default function AlbumPage() {
     setError(null);
     try {
       for (const file of Array.from(files)) {
-        const jpeg = await normalizeToJpeg(file);
+        const [jpeg, thumbnail] = await Promise.all([
+          normalizeToJpeg(file),
+          createThumbnail(file),
+        ]);
         // カメラロール由来のファイルは lastModified が撮影日時になる
         const takenAt = new Date(file.lastModified || Date.now()).toISOString();
-        await api.uploadPhoto(jpeg, takenAt);
+        await api.uploadPhoto(jpeg, thumbnail, takenAt);
       }
       await reload();
     } catch (e) {
@@ -226,7 +229,7 @@ export default function AlbumPage() {
                   }`}
                   onClick={() => openViewer(photo)}
                 >
-                  <img src={photo.imageUrl} alt="" loading="lazy" />
+                  <img src={photo.thumbnailUrl} alt="" loading="lazy" />
                   <span className="album-grid__day">
                     {new Date(photo.takenAt).getDate()}
                   </span>

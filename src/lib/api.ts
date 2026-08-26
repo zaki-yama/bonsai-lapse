@@ -5,6 +5,8 @@ export type Photo = {
   /** true ならタイムラプスの対象外 */
   excluded: boolean;
   imageUrl: string;
+  /** アルバム一覧のグリッド表示用(小さく低品質) */
+  thumbnailUrl: string;
 };
 
 export type Video = {
@@ -79,9 +81,14 @@ export const api = {
     return photos;
   },
 
-  async uploadPhoto(image: Blob, takenAt: string): Promise<void> {
+  async uploadPhoto(
+    image: Blob,
+    thumbnail: Blob,
+    takenAt: string,
+  ): Promise<void> {
     const form = new FormData();
     form.append("file", image, "photo.jpg");
+    form.append("thumbnail", thumbnail, "thumbnail.jpg");
     form.append("takenAt", takenAt);
     await request("/api/photos", { method: "POST", body: form });
   },

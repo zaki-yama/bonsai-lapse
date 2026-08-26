@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type Photo } from "../lib/api";
-import { canvasToJpeg } from "../lib/image";
+import { canvasToJpeg, createThumbnail } from "../lib/image";
 
 export default function CameraPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -69,7 +69,8 @@ export default function CameraPage() {
       canvas.height = video.videoHeight;
       canvas.getContext("2d")!.drawImage(video, 0, 0);
       const jpeg = await canvasToJpeg(canvas);
-      await api.uploadPhoto(jpeg, new Date().toISOString());
+      const thumbnail = await createThumbnail(jpeg);
+      await api.uploadPhoto(jpeg, thumbnail, new Date().toISOString());
       navigate("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

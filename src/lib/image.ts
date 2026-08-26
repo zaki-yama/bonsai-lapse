@@ -1,5 +1,7 @@
 const MAX_LONG_EDGE = 2048;
 const JPEG_QUALITY = 0.88;
+const THUMBNAIL_LONG_EDGE = 480;
+const THUMBNAIL_QUALITY = 0.7;
 
 /**
  * 取り込み/撮影画像を JPEG に正規化する。
@@ -8,9 +10,35 @@ const JPEG_QUALITY = 0.88;
  */
 export async function normalizeToJpeg(source: Blob): Promise<Blob> {
   const image = await decodeImage(source);
+  try {
+    return await resizeToJpeg(image, MAX_LONG_EDGE, JPEG_QUALITY);
+  } finally {
+    URL.revokeObjectURL(image.src);
+  }
+}
+
+/**
+ * アルバム一覧のグリッド表示用サムネイルを作る。
+ * フルサイズ画像をそのままグリッドに並べると通信量が大きく表示が遅くなるため、
+ * 小さく低品質な別ファイルを用意する。
+ */
+export async function createThumbnail(source: Blob): Promise<Blob> {
+  const image = await decodeImage(source);
+  try {
+    return await resizeToJpeg(image, THUMBNAIL_LONG_EDGE, THUMBNAIL_QUALITY);
+  } finally {
+    URL.revokeObjectURL(image.src);
+  }
+}
+
+async function resizeToJpeg(
+  image: HTMLImageElement,
+  maxLongEdge: number,
+  quality: number,
+): Promise<Blob> {
   const scale = Math.min(
     1,
-    MAX_LONG_EDGE / Math.max(image.naturalWidth, image.naturalHeight),
+    maxLongEdge / Math.max(image.naturalWidth, image.naturalHeight),
   );
   const width = Math.round(image.naturalWidth * scale);
   const height = Math.round(image.naturalHeight * scale);
@@ -20,9 +48,8 @@ export async function normalizeToJpeg(source: Blob): Promise<Blob> {
   canvas.height = height;
   const ctx = canvas.getContext("2d")!;
   ctx.drawImage(image, 0, 0, width, height);
-  URL.revokeObjectURL(image.src);
 
-  return canvasToJpeg(canvas);
+  return canvasToJpeg(canvas, quality);
 }
 
 export function decodeImage(blob: Blob): Promise<HTMLImageElement> {
@@ -38,13 +65,16 @@ export function decodeImage(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
-export function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+export function canvasToJpeg(
+  canvas: HTMLCanvasElement,
+  quality: number = JPEG_QUALITY,
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) =>
         blob ? resolve(blob) : reject(new Error("JPEG 変換に失敗しました")),
       "image/jpeg",
-      JPEG_QUALITY,
+      quality,
     );
   });
 }
