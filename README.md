@@ -73,7 +73,8 @@ npm run build   # 本番ビルド
 PWA(Service Worker)がアプリ画面をキャッシュしているため、Access のセッションが
 ない状態でもアプリ自体は開けてしまい、API 呼び出しだけが失敗する。
 エラーに表示される **ログイン** ボタン(または `/login` を直接開く)で
-Access のログインを通せば復帰する。
+Access のログインを通せば復帰する。エラー通知の「詳細を見る」で状況を確認できる。
+それでも解決しない場合は [Cloudflare Access トラブルシューティング](docs/cloudflare-access-troubleshooting.md) を参照。
 
 ## 制限事項
 
