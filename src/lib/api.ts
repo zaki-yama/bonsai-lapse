@@ -27,6 +27,8 @@ export class ApiError extends Error {
     public status?: number,
     /** Cloudflare Access のログインが必要な可能性が高い失敗 */
     public authLikely = false,
+    /** デバッグ用の詳細情報(ステータス・Content-Type・レスポンス本文の先頭など) */
+    public detail?: string,
   ) {
     super(message);
   }
@@ -36,23 +38,37 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, init);
-  } catch {
+  } catch (e) {
     // Cloudflare Access のセッションがないと別ドメインのログインページへ
     // リダイレクトされ、fetch はクロスオリジンで失敗する
+    const name = e instanceof Error ? e.name : typeof e;
+    const msg = e instanceof Error ? e.message : String(e);
     throw new ApiError(
       "通信に失敗しました。ログインが必要かもしれません",
       undefined,
       true,
+      `fetch failed: ${name}: ${msg}\npath: ${path}`,
     );
   }
   const contentType = res.headers.get("Content-Type") ?? "";
   if (!contentType.includes("application/json")) {
     // Access のログイン HTML が返ってきたケース
-    throw new ApiError("ログインセッションが切れています", res.status, true);
+    const text = await res.text().catch(() => "(本文を取得できませんでした)");
+    throw new ApiError(
+      "ログインセッションが切れています",
+      res.status,
+      true,
+      `status: ${res.status} ${res.statusText}\ncontent-type: ${contentType || "(なし)"}\npath: ${path}\nbody:\n${text.slice(0, 1000)}`,
+    );
   }
   const body = (await res.json()) as T & { error?: string };
   if (!res.ok) {
-    throw new ApiError(body.error ?? `エラー (${res.status})`, res.status);
+    throw new ApiError(
+      body.error ?? `エラー (${res.status})`,
+      res.status,
+      false,
+      `status: ${res.status} ${res.statusText}\npath: ${path}\nbody: ${JSON.stringify(body)}`,
+    );
   }
   return body;
 }
