@@ -3,6 +3,18 @@
 「通信に失敗しました。ログインが必要かもしれません」「ログインセッションが切れています」が
 出て機能が使えないときの調査手順。
 
+## 0. ログインしても直らない場合は Service Worker を疑う
+
+Access のログイン完了後、ブラウザは `https://<アプリ>/cdn-cgi/access/authorized?...` に
+戻され、ここで Access のエッジが `CF_Authorization` Cookie をセットする。Service Worker の
+`navigateFallback` がこのナビゲーションを横取りしてキャッシュ済みの `index.html` を返すと、
+リクエストがエッジに届かず Cookie がセットされないため、何度ログインしても失敗し続ける。
+
+`vite.config.ts` の `navigateFallbackDenylist` に `/^\/cdn-cgi\//` を入れて対策済み。
+ただし修正前の Service Worker が入っている端末では、新しい `sw.js` の取得自体が Access に
+弾かれて更新されないため、一度だけサイトデータ(Service Worker)を削除する必要がある。
+ログイン後に URL が `/cdn-cgi/access/authorized` のままアプリ画面が出ていたらこのケース。
+
 ## 1. まずアプリの「詳細を見る」で切り分ける
 
 エラー通知の「詳細を見る」を開くと、ステータスコード・Content-Type・レスポンス本文の
