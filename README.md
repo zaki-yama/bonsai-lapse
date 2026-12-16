@@ -74,6 +74,11 @@ PWA(Service Worker)がアプリ画面をキャッシュしているため、Acce
 ない状態でもアプリ自体は開けてしまい、API 呼び出しだけが失敗する。
 エラーに表示される **ログイン** ボタン(または `/login` を直接開く)で
 Access のログインを通せば復帰する。エラー通知の「詳細を見る」で状況を確認できる。
+
+ログインしても同じエラーが出続ける場合は、古い Service Worker が Access のログイン
+コールバック(`/cdn-cgi/access/authorized`)を横取りしている可能性がある。一度だけ
+サイトデータを削除する(iPhone: 設定 → アプリ → Safari → 詳細 → Web サイトデータ で
+対象ドメインを削除。ホーム画面アイコンも削除して追加し直す)と復帰する。
 それでも解決しない場合は [Cloudflare Access トラブルシューティング](docs/cloudflare-access-troubleshooting.md) を参照。
 
 ## 制限事項

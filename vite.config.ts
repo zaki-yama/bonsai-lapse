@@ -32,8 +32,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // API と Access ログイン入口は Service Worker を通さない
-        navigateFallbackDenylist: [/^\/api\//, /^\/login/],
+        // API・Access ログイン入口・Access のコールバック(/cdn-cgi/access/authorized
+        // など)は Service Worker を通さない。/cdn-cgi/ をキャッシュした index.html で
+        // 返してしまうと、ログイン後に CF_Authorization Cookie がセットされず
+        // 何度ログインしても API が失敗し続ける
+        navigateFallbackDenylist: [/^\/api\//, /^\/login/, /^\/cdn-cgi\//],
       },
     }),
   ],
