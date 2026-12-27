@@ -23,35 +23,37 @@
 
 ## 開発
 
+前提: Node.js 24、pnpm 10(`.node-version` と `package.json` で固定)。
+
 ```sh
-npm install
-npm run db:migrate:local   # ローカル D1 にスキーマ適用(初回のみ)
-npm run dev                # http://localhost:5173
+pnpm install
+pnpm run db:migrate:local   # ローカル D1 にスキーマ適用(初回のみ)
+pnpm run dev                # http://localhost:5173
 ```
 
-`npm run dev` は Vite と Workers ランタイム(R2/D1 はローカルエミュレーション)を 1 プロセスで起動する。
+`pnpm run dev` は Vite と Workers ランタイム(R2/D1 はローカルエミュレーション)を 1 プロセスで起動する。
 
 ```sh
-npm run check   # 型チェック
-npm run build   # 本番ビルド
+pnpm run check   # 型チェック
+pnpm run build   # 本番ビルド
 ```
 
 ## デプロイ手順
 
-1. Cloudflare アカウントを用意して `npx wrangler login`
+1. Cloudflare アカウントを用意して `pnpm exec wrangler login`
 2. リソースを作成する
 
    ```sh
-   npx wrangler r2 bucket create bonsai-lapse
-   npx wrangler d1 create bonsai-lapse-db
+   pnpm exec wrangler r2 bucket create bonsai-lapse
+   pnpm exec wrangler d1 create bonsai-lapse-db
    ```
 
 3. `d1 create` が表示した `database_id` を `wrangler.jsonc` の `REPLACE_WITH_YOUR_DATABASE_ID` に書き込む
 4. スキーマ適用とデプロイ
 
    ```sh
-   npm run db:migrate:remote
-   npm run deploy
+   pnpm run db:migrate:remote
+   pnpm run deploy
    ```
 
 5. **Cloudflare Access で保護する**(公開 URL のため必須)
